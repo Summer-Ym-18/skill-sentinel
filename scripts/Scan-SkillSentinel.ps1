@@ -2,7 +2,8 @@
 param(
   [switch]$Full,
   [switch]$NoEngines,
-  [string]$Root
+  [string]$Root,
+  [switch]$IncludeCaches
 )
 
 Set-StrictMode -Version Latest
@@ -105,6 +106,7 @@ New-Item -ItemType Directory -Path $rawDirectory,$reportDirectory -Force | Out-N
 $inventoryPath = Join-Path $rawDirectory 'inventory.json'
 $inventoryArgs = @{ OutputPath = $inventoryPath }
 if ($Root) { $inventoryArgs.Root = $Root }
+if ($IncludeCaches) { $inventoryArgs.IncludeCaches = $true }
 $inventory = & (Join-Path $PSScriptRoot 'Inventory-SkillSentinel.ps1') @inventoryArgs
 $baselinePath = Join-Path $project 'baseline/target-fingerprints.json'
 $baseline = @{}

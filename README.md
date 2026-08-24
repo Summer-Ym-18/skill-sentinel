@@ -26,9 +26,10 @@ High or Critical findings require manual review. The scanner never enables, remo
 
     powershell -ExecutionPolicy Bypass -File .\scripts\Install-SkillSentinel.ps1
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full
+    powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full -IncludeCaches
     powershell -ExecutionPolicy Bypass -File .\scripts\Update-SkillSentinel.ps1
 
-Docker Desktop is required for ClawScan's default isolated runtime. Cisco, skill-audit, and OSV-Scanner can run locally without Docker. If Docker is unavailable, the report labels ClawScan unavailable rather than reducing the other checks silently. Scanner binaries live in C:\SkillSentinelRuntime by default, so long Python dependency paths remain below Windows limits; each validated version stays in its own immutable directory and only active.json changes, avoiding broken Windows virtual-environment launchers. Set SKILL_SENTINEL_RUNTIME to move this private runtime.
+Docker Desktop is required for ClawScan's default isolated runtime. Cisco, skill-audit, and OSV-Scanner can run locally without Docker. If Docker is unavailable, the report labels ClawScan unavailable rather than reducing the other checks silently. Large Codex plugin caches are opt-in through IncludeCaches so a weekly local scan does not stall; use that mode after Docker is running for the isolated ClawScan pass. Scanner binaries live in C:\SkillSentinelRuntime by default, so long Python dependency paths remain below Windows limits; each validated version stays in its own immutable directory and only active.json changes, avoiding broken Windows virtual-environment launchers. Set SKILL_SENTINEL_RUNTIME to move this private runtime.
 
 ## Privacy and offline behavior
 
