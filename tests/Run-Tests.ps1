@@ -1,0 +1,96 @@
+[CmdletBinding()]
+param(
+  [ValidateSet('Config','Inventory','Promotion','Report','Weekly','All')]
+  [string]$Case = 'All'
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+
+function Assert-True {
+  param([bool]$Condition, [string]$Message)
+  if (-not $Condition) { throw $Message }
+}
+
+function Test-Config {
+  $upstreams = Get-Content -LiteralPath (Join-Path $ProjectRoot 'config/upstreams.json') -Raw | ConvertFrom-Json
+  Assert-True (@($upstreams.engines).Count -eq 4) 'Expected exactly four approved engines.'
+  Assert-True (@($upstreams.engines.id) -contains 'cisco-ai-skill-scanner') 'Cisco engine missing.'
+  Assert-True (@($upstreams.engines.id) -contains 'clawscan') 'ClawScan engine missing.'
+}
+
+function Test-Inventory {
+  $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("skill-sentinel-fixture-" + [guid]::NewGuid().ToString('N'))
+  $out = Join-Path $fixtureRoot 'inventory.json'
+  try {
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'codex/skills/clean-skill') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'codex/plugins/example-plugin') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'dsh/profiles/default') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'codex/skills/clean-skill/SKILL.md') -Value '# clean'
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'codex/plugins/example-plugin/package.json') -Value '{"name":"example-plugin"}'
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'dsh/profiles/default/package.json') -Value '{"name":"dsh-profile"}'
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'dsh/profiles/default/pnpm-lock.yaml') -Value 'lockfileVersion: 9'
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'dsh/profiles/default/cordis.patch.yml') -Value 'patch: safe'
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'dsh/profiles/default/.env') -Value 'TOKEN=fixture-secret-value'
+
+    $inventory = & (Join-Path $ProjectRoot 'scripts/Inventory-SkillSentinel.ps1') -Root $fixtureRoot -OutputPath $out
+    Assert-True (@($inventory.targets.kind) -contains 'dsh-profile') 'DSH profile was not discovered.'
+    Assert-True (@($inventory.targets.kind) -contains 'codex-skill') 'Codex skill was not discovered.'
+    Assert-True (@($inventory.dshArtifacts.name) -contains 'cordis.patch.yml') 'DSH patch was not fingerprinted.'
+    $json = Get-Content -LiteralPath $out -Raw
+    Assert-True (-not $json.Contains('fixture-secret-value')) 'Inventory leaked file content.'
+  } finally {
+    if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+  }
+}
+
+function Test-Promotion {
+  . (Join-Path $ProjectRoot 'scripts/lib/Common.ps1')
+  $temp = Join-Path ([IO.Path]::GetTempPath()) ("skill-sentinel-promotion-" + [guid]::NewGuid().ToString('N'))
+  $active = Join-Path $temp 'active'
+  $bad = Join-Path $temp 'bad-candidate'
+  $good = Join-Path $temp 'good-candidate'
+  try {
+    New-Item -ItemType Directory -Path $active,$bad,$good -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $active 'marker.txt') -Value 'known-good'
+    Set-Content -LiteralPath (Join-Path $good 'marker.txt') -Value 'new-good'
+    try { Promote-Candidate -Candidate $bad -Active $active; throw 'Promotion should fail.' } catch { }
+    Assert-True ((Get-Content -LiteralPath (Join-Path $active 'marker.txt') -Raw).Trim() -eq 'known-good') 'Active engine changed after failed validation.'
+    New-Item -ItemType File -Path (Join-Path $good 'VALIDATED') -Force | Out-Null
+    Promote-Candidate -Candidate $good -Active $active
+    Assert-True ((Get-Content -LiteralPath (Join-Path $active 'marker.txt') -Raw).Trim() -eq 'new-good') 'Validated candidate was not promoted.'
+  } finally {
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+  }
+}
+
+function Test-Report {
+  $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("skill-sentinel-report-" + [guid]::NewGuid().ToString('N'))
+  $reportDirectory = $null
+  try {
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'codex/skills/example') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'codex/skills/example/SKILL.md') -Value 'fixture-secret-value'
+    $reportDirectory = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -Root $fixtureRoot -Full -NoEngines
+    $reportMarkdown = Join-Path $reportDirectory 'summary.md'
+    $reportText = Get-Content -LiteralPath $reportMarkdown -Raw
+    Assert-True (-not ($reportText -match 'fixture-secret-value|C:\\Users\\')) 'Report leaked secret content or absolute user path.'
+    Assert-True ($reportText -match 'Changed targets') 'Report omitted target delta.'
+    Assert-True (Test-Path -LiteralPath (Join-Path $reportDirectory 'summary.sarif')) 'SARIF report was not written.'
+  } finally {
+    if ($reportDirectory -and (Test-Path -LiteralPath $reportDirectory)) { Remove-Item -LiteralPath $reportDirectory -Recurse -Force }
+    if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+  }
+}
+
+function Test-Weekly {
+  $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
+  Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
+}
+
+if ($Case -eq 'Config' -or $Case -eq 'All') { Test-Config }
+if ($Case -eq 'Inventory' -or $Case -eq 'All') { Test-Inventory }
+if ($Case -eq 'Promotion' -or $Case -eq 'All') { Test-Promotion }
+if ($Case -eq 'Report' -or $Case -eq 'All') { Test-Report }
+if ($Case -eq 'Weekly' -or $Case -eq 'All') { Test-Weekly }
+Write-Output "PASS: $Case"

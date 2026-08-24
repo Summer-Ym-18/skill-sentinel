@@ -1,0 +1,12 @@
+engines/
+runtime/*
+!runtime/.gitkeep
+reports/*
+!reports/.gitkeep
+baseline/*.json
+baseline/*.sarif
+baseline/*.md
+baseline/*.html
+candidate/
+.venv/
+*.log

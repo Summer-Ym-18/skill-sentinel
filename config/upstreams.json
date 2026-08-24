@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "engines": [
+    {
+      "id": "clawscan",
+      "repository": "https://github.com/openclaw/clawscan",
+      "license": "MIT",
+      "installer": "npm",
+      "package": "@openclaw/clawscan",
+      "command": "clawscan",
+      "requiresDocker": true
+    },
+    {
+      "id": "cisco-ai-skill-scanner",
+      "repository": "https://github.com/cisco-ai-defense/skill-scanner",
+      "license": "Apache-2.0",
+      "installer": "pip",
+      "package": "cisco-ai-skill-scanner",
+      "command": "skill-scanner",
+      "requiresDocker": false
+    },
+    {
+      "id": "skill-audit",
+      "repository": "https://github.com/dawalama/skill-audit",
+      "license": "MIT",
+      "installer": "pip",
+      "package": "ai-skill-audit",
+      "command": "ai-skill-audit",
+      "requiresDocker": false
+    },
+    {
+      "id": "osv-scanner",
+      "repository": "https://github.com/google/osv-scanner",
+      "license": "Apache-2.0",
+      "installer": "github-release",
+      "package": "osv-scanner",
+      "command": "osv-scanner.exe",
+      "requiresDocker": false
+    }
+  ]
+}

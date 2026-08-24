@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "roots": [
+    { "kind": "codex-skill-root", "path": "%USERPROFILE%\\.codex\\skills" },
+    { "kind": "codex-plugin-root", "path": "%USERPROFILE%\\.codex\\plugins" },
+    { "kind": "dsh-profile-root", "path": "%USERPROFILE%\\.dsh\\profiles" }
+  ],
+  "additionalRoots": []
+}
