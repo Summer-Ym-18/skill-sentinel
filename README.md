@@ -25,6 +25,7 @@ High or Critical findings require manual review. The scanner never enables, remo
 ## Commands
 
     powershell -ExecutionPolicy Bypass -File .\scripts\Install-SkillSentinel.ps1
+    powershell -ExecutionPolicy Bypass -File .\scripts\Install-SkillSentinelConsole.ps1
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full -IncludeCaches
     powershell -ExecutionPolicy Bypass -File .\scripts\Update-SkillSentinel.ps1
@@ -35,6 +36,8 @@ High or Critical findings require manual review. The scanner never enables, remo
 The local scan console provides buttons for a selected drive or all local drives, accepts dragged folders for one or more skills/plugins, and accepts one GitHub repository URL per line. GitHub repositories are cloned only into a private temporary staging directory with Git hooks and the `file` transport disabled; they are scanned and removed afterwards, never installed.
 
 Double-click `Launch-SkillSentinelUI.cmd` to open the console without entering a command.
+
+For a first installation, double-click `Install-SkillSentinel.cmd`. It validates or installs approved engines, enables the immediate watcher, and creates a `Skill Sentinel` shortcut on the current user's desktop. Use `Install-SkillSentinelConsole.ps1 -Update` to refresh engines deliberately.
 
 `Test-DockerPrerequisites.ps1` is read-only. It checks Windows build, system-drive capacity, WSL generation, and the Windows features required by the WSL2 backend before a Docker Desktop installation attempt.
 

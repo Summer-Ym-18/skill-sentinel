@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','GitHub','UI','DockerPrereq','Weekly','All')]
+  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','GitHub','UI','DockerPrereq','Installer','Weekly','All')]
   [string]$Case = 'All'
 )
 
@@ -156,6 +156,13 @@ function Test-DockerPrereq {
   }
 }
 
+function Test-Installer {
+  $script = Join-Path $ProjectRoot 'scripts/Install-SkillSentinelConsole.ps1'
+  $result = & $script -WhatIf
+  Assert-True (($result -join "`n") -match 'Skill Sentinel.lnk') 'Installer preview omitted the desktop shortcut.'
+  Assert-True (($result -join "`n") -match 'watcher') 'Installer preview omitted the immediate watcher.'
+}
+
 function Test-Weekly {
   $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
   Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
@@ -169,5 +176,6 @@ if ($Case -eq 'ExplicitEngine' -or $Case -eq 'All') { Test-ExplicitEngine }
 if ($Case -eq 'GitHub' -or $Case -eq 'All') { Test-GitHub }
 if ($Case -eq 'UI' -or $Case -eq 'All') { Test-UI }
 if ($Case -eq 'DockerPrereq' -or $Case -eq 'All') { Test-DockerPrereq }
+if ($Case -eq 'Installer' -or $Case -eq 'All') { Test-Installer }
 if ($Case -eq 'Weekly' -or $Case -eq 'All') { Test-Weekly }
 Write-Output "PASS: $Case"
