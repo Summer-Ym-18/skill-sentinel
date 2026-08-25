@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Config','Inventory','Promotion','Report','Weekly','All')]
+  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','Weekly','All')]
   [string]$Case = 'All'
 )
 
@@ -86,6 +86,37 @@ function Test-Report {
   }
 }
 
+function Test-ExplicitEngine {
+  $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("skill-sentinel-explicit-engine-" + [guid]::NewGuid().ToString('N'))
+  $oldRuntime = $env:SKILL_SENTINEL_RUNTIME
+  $reportDirectory = $null
+  try {
+    $runtime = Join-Path $fixtureRoot 'runtime'
+    $target = Join-Path $fixtureRoot ('target-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $runtime,$target -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $target 'SKILL.md') -Value '# explicit target'
+    $manifest = [pscustomobject]@{
+      sources = @(
+        [pscustomobject]@{ id='cisco-ai-skill-scanner'; command='cmd.exe' },
+        [pscustomobject]@{ id='skill-audit'; command='cmd.exe' },
+        [pscustomobject]@{ id='osv-scanner'; command='cmd.exe' },
+        [pscustomobject]@{ id='clawscan'; command='cmd.exe' }
+      )
+    }
+    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $runtime 'active.json') -Encoding utf8
+    $env:SKILL_SENTINEL_RUNTIME = $runtime
+    $reportDirectory = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -TargetPath $target
+    $summary = Get-Content -LiteralPath (Join-Path $reportDirectory 'summary.json') -Raw | ConvertFrom-Json
+    Assert-True (@($summary.engineResults).Count -ge 3) "Explicit target did not invoke the local engines (count: $(@($summary.engineResults).Count))."
+    $baseline = Get-Content -LiteralPath (Join-Path $ProjectRoot 'baseline/target-fingerprints.json') -Raw | ConvertFrom-Json
+    Assert-True (-not (@($baseline.targets.id) -contains ('explicit/' + (Split-Path -Leaf $target)))) 'Explicit target was incorrectly written to the installed-target baseline.'
+  } finally {
+    $env:SKILL_SENTINEL_RUNTIME = $oldRuntime
+    if ($reportDirectory -and (Test-Path -LiteralPath $reportDirectory)) { Remove-Item -LiteralPath $reportDirectory -Recurse -Force }
+    if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+  }
+}
+
 function Test-Weekly {
   $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
   Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
@@ -95,5 +126,6 @@ if ($Case -eq 'Config' -or $Case -eq 'All') { Test-Config }
 if ($Case -eq 'Inventory' -or $Case -eq 'All') { Test-Inventory }
 if ($Case -eq 'Promotion' -or $Case -eq 'All') { Test-Promotion }
 if ($Case -eq 'Report' -or $Case -eq 'All') { Test-Report }
+if ($Case -eq 'ExplicitEngine' -or $Case -eq 'All') { Test-ExplicitEngine }
 if ($Case -eq 'Weekly' -or $Case -eq 'All') { Test-Weekly }
 Write-Output "PASS: $Case"

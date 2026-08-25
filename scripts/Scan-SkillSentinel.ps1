@@ -142,7 +142,7 @@ foreach ($target in @($inventory.targets)) {
 }
 
 $results = [System.Collections.Generic.List[object]]::new()
-if (-not $NoEngines -and -not $TargetPath) {
+if (-not $NoEngines) {
   $versions = Read-SkillSentinelJson -Path $activeManifest
   $byId = @{}
   foreach ($source in @($versions.sources)) { $byId[$source.id] = $source }
@@ -210,7 +210,7 @@ $markdown | Set-Content -LiteralPath $markdownPath -Encoding utf8
 $html = ConvertTo-Html -Title 'Skill Sentinel scan summary' -Body ("<pre>" + [System.Net.WebUtility]::HtmlEncode($markdown) + "</pre>")
 $html | Set-Content -LiteralPath (Join-Path $reportDirectory 'summary.html') -Encoding utf8
 
-if (-not $NoEngines) {
+if (-not $NoEngines -and -not $TargetPath) {
   $baselineObject = [pscustomobject]@{ schemaVersion=1; updatedAt=(Get-Date).ToUniversalTime().ToString('o'); targets=@($inventory.targets | ForEach-Object { [pscustomobject]@{ id=$_.id; sha256=$_.sha256 } }) }
   Write-SkillSentinelJson -Object $baselineObject -Path $baselinePath
 }
