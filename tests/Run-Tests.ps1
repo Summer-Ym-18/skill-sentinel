@@ -141,6 +141,7 @@ function Test-UI {
   $script = Join-Path $ProjectRoot 'scripts/Start-SkillSentinelUI.ps1'
   $result = & $script -SmokeTest
   Assert-True (($result -join "`n") -match 'UI smoke test passed') 'UI smoke test did not validate the local console.'
+  Assert-True (($result -join "`n") -match 'Chinese / English') 'UI smoke test did not validate bilingual resources.'
   Assert-True (Test-Path -LiteralPath (Join-Path $ProjectRoot 'Launch-SkillSentinelUI.cmd') -PathType Leaf) 'Double-click UI launcher is missing.'
 }
 
@@ -161,6 +162,7 @@ function Test-Installer {
   $result = & $script -WhatIf
   Assert-True (($result -join "`n") -match 'Skill Sentinel.lnk') 'Installer preview omitted the desktop shortcut.'
   Assert-True (($result -join "`n") -match 'watcher') 'Installer preview omitted the immediate watcher.'
+  Assert-True (($result -join "`n") -match 'wscript.exe') 'Installer preview did not use the console-free launcher.'
 }
 
 function Test-Weekly {
