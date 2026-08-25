@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','Weekly','All')]
+  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','GitHub','Weekly','All')]
   [string]$Case = 'All'
 )
 
@@ -117,6 +117,22 @@ function Test-ExplicitEngine {
   }
 }
 
+function Test-GitHub {
+  $script = Join-Path $ProjectRoot 'scripts/Scan-GitHubSkillSentinel.ps1'
+  $valid = & $script -RepositoryUrl 'https://github.com/openclaw/clawscan' -ValidateOnly
+  Assert-True ($valid.cloneUrl -eq 'https://github.com/openclaw/clawscan.git') 'Canonical GitHub clone URL was not produced.'
+  $rejected = $false
+  try {
+    & $script -RepositoryUrl 'https://example.invalid/owner/repo' -ValidateOnly | Out-Null
+  } catch { $rejected = $true }
+  Assert-True $rejected 'Non-GitHub repository URL was accepted.'
+  $rejected = $false
+  try {
+    & $script -RepositoryUrl 'https://github.com/owner/repo/tree/main' -ValidateOnly | Out-Null
+  } catch { $rejected = $true }
+  Assert-True $rejected 'Nested GitHub repository URL was accepted.'
+}
+
 function Test-Weekly {
   $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
   Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
@@ -127,5 +143,6 @@ if ($Case -eq 'Inventory' -or $Case -eq 'All') { Test-Inventory }
 if ($Case -eq 'Promotion' -or $Case -eq 'All') { Test-Promotion }
 if ($Case -eq 'Report' -or $Case -eq 'All') { Test-Report }
 if ($Case -eq 'ExplicitEngine' -or $Case -eq 'All') { Test-ExplicitEngine }
+if ($Case -eq 'GitHub' -or $Case -eq 'All') { Test-GitHub }
 if ($Case -eq 'Weekly' -or $Case -eq 'All') { Test-Weekly }
 Write-Output "PASS: $Case"
