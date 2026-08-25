@@ -78,7 +78,7 @@ Skill Sentinel 本身是 PowerShell 编排层，不是杀毒软件。它发现�
 
 `config/upstreams.json` 是唯一的上游允许清单，记录仓库、包名、调用命令、安装器和许可证。安装器验证每个工具的 `--help`，并把已验证版本记录到本地 `runtime/active.json`。该运行清单不提交到 Git。
 
-本项目**没有**把 Ozon 自动上架、拼多多自动化或任意电商平台操作代码纳入扫描器。它们属于业务自动化，与本项目“先检查 Skill 与插件风险”的安全边界不同。完整的归属、许可证和未纳入范围说明见 [参考与归属](REFERENCES_AND_ATTRIBUTION.md)。
+本项目不包含任何业务平台自动化代码。它聚焦于在安装或启用 AI 自动化组件前审查其本地风险。完整的归属、许可证和未纳入范围说明见 [参考与归属](REFERENCES_AND_ATTRIBUTION.md)。
 
 ## 安装与首次运行
 

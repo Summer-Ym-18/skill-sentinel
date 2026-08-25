@@ -31,15 +31,9 @@ The allow-list is stored in [`config/upstreams.json`](config/upstreams.json). Du
 | User interface | Provides Chinese and English controls for local targets, drives, multiple folders, and GitHub repository URLs |
 | Engine lifecycle | Stages approved engine updates and promotes a validated version manifest only after installation checks |
 
-## What this repository does not integrate
+## Excluded scope
 
-The following sources were researched as candidates in the broader conversation but are not part of this codebase:
-
-- Ozon seller automation and product-listing projects
-- Pinduoduo automation projects
-- Marketplace-specific browser automation, store credentials, order handling, pricing, or publishing logic
-
-They are excluded because Skill Sentinel focuses on local security inspection. The project does not authenticate to e-commerce platforms, control seller dashboards, process orders, or transmit business data.
+This repository does not include business-platform automation, browser control for seller dashboards, store credentials, order handling, pricing logic, or publishing logic. Skill Sentinel focuses on local security inspection and does not transmit business data.
 
 ## License and update responsibilities
 
