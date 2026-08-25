@@ -28,6 +28,9 @@ High or Critical findings require manual review. The scanner never enables, remo
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full -IncludeCaches
     powershell -ExecutionPolicy Bypass -File .\scripts\Update-SkillSentinel.ps1
+    powershell -ExecutionPolicy Bypass -File .\scripts\Install-SkillSentinelWatcher.ps1
+
+The immediate watcher observes the real Codex skill/plugin and DSH-profile install folders. After a newly installed or changed target settles for 12 seconds, it scans that target alone; it does not wait for the weekly check. It starts when you log in. The installer first attempts a Task Scheduler registration and falls back to the current-user startup registry entry if Windows denies scheduled-task creation. The watcher scans after filesystem writes complete, so it is a detection layer rather than a pre-install execution blocker.
 
 Docker Desktop is required for ClawScan's default isolated runtime. Cisco, skill-audit, and OSV-Scanner can run locally without Docker. If Docker is unavailable, the report labels ClawScan unavailable rather than reducing the other checks silently. Large Codex plugin caches are opt-in through IncludeCaches so a weekly local scan does not stall; use that mode after Docker is running for the isolated ClawScan pass. Scanner binaries live in C:\SkillSentinelRuntime by default, so long Python dependency paths remain below Windows limits; each validated version stays in its own immutable directory and only active.json changes, avoiding broken Windows virtual-environment launchers. Set SKILL_SENTINEL_RUNTIME to move this private runtime.
 
@@ -37,4 +40,4 @@ The scanner passes local filesystem paths to its engines only. Optional cloud, L
 
 ## Removal
 
-Delete this skill-sentinel directory. It does not modify a Codex skill, a DSH profile, or their package state. Remove the weekly Codex heartbeat separately if you no longer want scheduled checks.
+Delete this skill-sentinel directory. It does not modify a Codex skill, a DSH profile, or their package state. Remove the weekly Codex heartbeat separately if you no longer want scheduled checks. To remove the immediate watcher, delete the `SkillSentinelImmediateScan` value under `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run` (or its Task Scheduler task if Windows allowed that registration).

@@ -3,7 +3,8 @@ param(
   [switch]$Full,
   [switch]$NoEngines,
   [string]$Root,
-  [switch]$IncludeCaches
+  [switch]$IncludeCaches,
+  [string[]]$TargetPath
 )
 
 Set-StrictMode -Version Latest
@@ -104,10 +105,31 @@ $reportDirectory = Join-Path $project "reports/$runId"
 New-Item -ItemType Directory -Path $rawDirectory,$reportDirectory -Force | Out-Null
 
 $inventoryPath = Join-Path $rawDirectory 'inventory.json'
-$inventoryArgs = @{ OutputPath = $inventoryPath }
-if ($Root) { $inventoryArgs.Root = $Root }
-if ($IncludeCaches) { $inventoryArgs.IncludeCaches = $true }
-$inventory = & (Join-Path $PSScriptRoot 'Inventory-SkillSentinel.ps1') @inventoryArgs
+if ($TargetPath) {
+  $explicitTargets = [System.Collections.Generic.List[object]]::new()
+  foreach ($candidatePath in $TargetPath) {
+    $resolved = (Resolve-Path -LiteralPath $candidatePath -ErrorAction Stop).Path
+    if (-not (Test-Path -LiteralPath $resolved -PathType Container)) { throw "Target is not a directory: $candidatePath" }
+    $explicitTargets.Add([pscustomobject]@{
+      id = "explicit/" + (Split-Path -Leaf $resolved)
+      kind = 'explicit-target'
+      path = $resolved
+      sha256 = Get-DirectoryFingerprint -Path $resolved
+    })
+  }
+  $inventory = [pscustomobject]@{
+    schemaVersion = 1
+    generatedAt = (Get-Date).ToUniversalTime().ToString('o')
+    targets = @($explicitTargets)
+    dshArtifacts = @()
+  }
+  Write-SkillSentinelJson -Object $inventory -Path $inventoryPath
+} else {
+  $inventoryArgs = @{ OutputPath = $inventoryPath }
+  if ($Root) { $inventoryArgs.Root = $Root }
+  if ($IncludeCaches) { $inventoryArgs.IncludeCaches = $true }
+  $inventory = & (Join-Path $PSScriptRoot 'Inventory-SkillSentinel.ps1') @inventoryArgs
+}
 $baselinePath = Join-Path $project 'baseline/target-fingerprints.json'
 $baseline = @{}
 if (Test-Path -LiteralPath $baselinePath) {
@@ -120,7 +142,7 @@ foreach ($target in @($inventory.targets)) {
 }
 
 $results = [System.Collections.Generic.List[object]]::new()
-if (-not $NoEngines) {
+if (-not $NoEngines -and -not $TargetPath) {
   $versions = Read-SkillSentinelJson -Path $activeManifest
   $byId = @{}
   foreach ($source in @($versions.sources)) { $byId[$source.id] = $source }
@@ -128,10 +150,15 @@ if (-not $NoEngines) {
   foreach ($scanGroup in $scanGroups) {
     $target = @($scanGroup.Group | Select-Object -First 1)[0]
     $targetId = "$($scanGroup.Name)-group"
-    $scanRoot = Split-Path -Parent $target.path
+    $scanRoot = if ($target.kind -eq 'explicit-target') { $target.path } else { Split-Path -Parent $target.path }
     $cisco = $byId['cisco-ai-skill-scanner']
     $ciscoArtifact = Join-Path $rawDirectory (($targetId -replace '[^a-zA-Z0-9_.-]','_') + '-cisco.json')
-    $results.Add((Invoke-UpstreamScan -Engine $cisco.id -Command $cisco.command -Arguments @('scan-all',$scanRoot,'--recursive','--lenient','--format','json','--output',$ciscoArtifact) -TargetId $targetId -RawDirectory $rawDirectory -StructuredArtifact $ciscoArtifact))
+    $ciscoArguments = if ($target.kind -eq 'explicit-target') {
+      @('scan',$scanRoot,'--lenient','--format','json','--output',$ciscoArtifact)
+    } else {
+      @('scan-all',$scanRoot,'--recursive','--lenient','--format','json','--output',$ciscoArtifact)
+    }
+    $results.Add((Invoke-UpstreamScan -Engine $cisco.id -Command $cisco.command -Arguments $ciscoArguments -TargetId $targetId -RawDirectory $rawDirectory -StructuredArtifact $ciscoArtifact))
     $audit = $byId['skill-audit']
     $results.Add((Invoke-UpstreamScan -Engine $audit.id -Command $audit.command -Arguments @('audit',$scanRoot,'--security-only','--output','json') -TargetId $targetId -RawDirectory $rawDirectory))
     $osv = $byId['osv-scanner']

@@ -77,6 +77,9 @@ function Test-Report {
     Assert-True (-not ($reportText -match 'fixture-secret-value|C:\\Users\\')) 'Report leaked secret content or absolute user path.'
     Assert-True ($reportText -match 'Changed targets') 'Report omitted target delta.'
     Assert-True (Test-Path -LiteralPath (Join-Path $reportDirectory 'summary.sarif')) 'SARIF report was not written.'
+    $explicitReport = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -TargetPath (Join-Path $fixtureRoot 'codex/skills/example') -NoEngines
+    Assert-True (Test-Path -LiteralPath (Join-Path $explicitReport 'summary.json')) 'Explicit-target report was not written.'
+    Remove-Item -LiteralPath $explicitReport -Recurse -Force
   } finally {
     if ($reportDirectory -and (Test-Path -LiteralPath $reportDirectory)) { Remove-Item -LiteralPath $reportDirectory -Recurse -Force }
     if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
