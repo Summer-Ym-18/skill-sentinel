@@ -56,8 +56,10 @@ try {
     try {
       & $git.Source -c 'core.hooksPath=NUL' -c 'protocol.file.allow=never' clone --depth 1 --filter=blob:none $repository.cloneUrl $checkout
       if ($LASTEXITCODE -ne 0) { throw "Git clone failed for $($repository.cloneUrl) with exit code $LASTEXITCODE." }
-      & (Join-Path $PSScriptRoot 'Scan-SkillSentinel.ps1') -TargetPath $checkout
-      if ($LASTEXITCODE -ne 0) { throw "Scanner failed for $($repository.cloneUrl) with exit code $LASTEXITCODE." }
+      $scanOutput = @(& (Join-Path $PSScriptRoot 'Scan-SkillSentinel.ps1') -TargetPath $checkout)
+      $reports = @($scanOutput | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'summary.json') })
+      if ($reports.Count -eq 0) { throw "Scanner did not produce a report for $($repository.cloneUrl)." }
+      $reports
     } finally {
       if (Test-Path -LiteralPath $checkout -PathType Container) {
         $checkoutResolved = (Resolve-Path -LiteralPath $checkout).Path

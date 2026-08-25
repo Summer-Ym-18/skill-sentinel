@@ -146,10 +146,20 @@ if (-not $NoEngines) {
   $versions = Read-SkillSentinelJson -Path $activeManifest
   $byId = @{}
   foreach ($source in @($versions.sources)) { $byId[$source.id] = $source }
-  $scanGroups = @($inventory.targets | Where-Object { $changed[$_.id] } | Group-Object kind)
-  foreach ($scanGroup in $scanGroups) {
-    $target = @($scanGroup.Group | Select-Object -First 1)[0]
-    $targetId = "$($scanGroup.Name)-group"
+  $changedTargets = @($inventory.targets | Where-Object { $changed[$_.id] })
+  $scanItems = if ($TargetPath) {
+    @($changedTargets | ForEach-Object {
+      [pscustomobject]@{ Target=$_; TargetId=$_.id }
+    })
+  } else {
+    @($changedTargets | Group-Object kind | ForEach-Object {
+      $group = $_
+      [pscustomobject]@{ Target=@($group.Group | Select-Object -First 1)[0]; TargetId="$($group.Name)-group" }
+    })
+  }
+  foreach ($scanItem in $scanItems) {
+    $target = $scanItem.Target
+    $targetId = $scanItem.TargetId
     $scanRoot = if ($target.kind -eq 'explicit-target') { $target.path } else { Split-Path -Parent $target.path }
     $cisco = $byId['cisco-ai-skill-scanner']
     $ciscoArtifact = Join-Path $rawDirectory (($targetId -replace '[^a-zA-Z0-9_.-]','_') + '-cisco.json')

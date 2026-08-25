@@ -29,6 +29,14 @@ High or Critical findings require manual review. The scanner never enables, remo
     powershell -ExecutionPolicy Bypass -File .\scripts\Scan-SkillSentinel.ps1 -Full -IncludeCaches
     powershell -ExecutionPolicy Bypass -File .\scripts\Update-SkillSentinel.ps1
     powershell -ExecutionPolicy Bypass -File .\scripts\Install-SkillSentinelWatcher.ps1
+    powershell -ExecutionPolicy Bypass -File .\scripts\Start-SkillSentinelUI.ps1
+    powershell -ExecutionPolicy Bypass -File .\scripts\Test-DockerPrerequisites.ps1
+
+The local scan console provides buttons for a selected drive or all local drives, accepts dragged folders for one or more skills/plugins, and accepts one GitHub repository URL per line. GitHub repositories are cloned only into a private temporary staging directory with Git hooks and the `file` transport disabled; they are scanned and removed afterwards, never installed.
+
+Double-click `Launch-SkillSentinelUI.cmd` to open the console without entering a command.
+
+`Test-DockerPrerequisites.ps1` is read-only. It checks Windows build, system-drive capacity, WSL generation, and the Windows features required by the WSL2 backend before a Docker Desktop installation attempt.
 
 The immediate watcher observes the real Codex skill/plugin and DSH-profile install folders. After a newly installed or changed target settles for 12 seconds, it scans that target alone; it does not wait for the weekly check. It starts when you log in. The installer first attempts a Task Scheduler registration and falls back to the current-user startup registry entry if Windows denies scheduled-task creation. The watcher scans after filesystem writes complete, so it is a detection layer rather than a pre-install execution blocker.
 

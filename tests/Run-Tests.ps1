@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','GitHub','Weekly','All')]
+  [ValidateSet('Config','Inventory','Promotion','Report','ExplicitEngine','GitHub','UI','DockerPrereq','Weekly','All')]
   [string]$Case = 'All'
 )
 
@@ -93,8 +93,10 @@ function Test-ExplicitEngine {
   try {
     $runtime = Join-Path $fixtureRoot 'runtime'
     $target = Join-Path $fixtureRoot ('target-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $runtime,$target -Force | Out-Null
+    $secondTarget = Join-Path $fixtureRoot ('target-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $runtime,$target,$secondTarget -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $target 'SKILL.md') -Value '# explicit target'
+    Set-Content -LiteralPath (Join-Path $secondTarget 'SKILL.md') -Value '# second explicit target'
     $manifest = [pscustomobject]@{
       sources = @(
         [pscustomobject]@{ id='cisco-ai-skill-scanner'; command='cmd.exe' },
@@ -105,11 +107,13 @@ function Test-ExplicitEngine {
     }
     $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $runtime 'active.json') -Encoding utf8
     $env:SKILL_SENTINEL_RUNTIME = $runtime
-    $reportDirectory = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -TargetPath $target
+    $reportDirectory = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -TargetPath @($target,$secondTarget)
     $summary = Get-Content -LiteralPath (Join-Path $reportDirectory 'summary.json') -Raw | ConvertFrom-Json
-    Assert-True (@($summary.engineResults).Count -ge 3) "Explicit target did not invoke the local engines (count: $(@($summary.engineResults).Count))."
+    Assert-True (@($summary.engineResults).Count -ge 6) "Explicit targets did not each invoke the local engines (count: $(@($summary.engineResults).Count))."
     $baseline = Get-Content -LiteralPath (Join-Path $ProjectRoot 'baseline/target-fingerprints.json') -Raw | ConvertFrom-Json
-    Assert-True (-not (@($baseline.targets.id) -contains ('explicit/' + (Split-Path -Leaf $target)))) 'Explicit target was incorrectly written to the installed-target baseline.'
+    $baselineIds = @($baseline.targets | ForEach-Object { $_.id })
+    Assert-True (-not ($baselineIds -contains ('explicit/' + (Split-Path -Leaf $target)))) 'Explicit target was incorrectly written to the installed-target baseline.'
+    Assert-True (-not ($baselineIds -contains ('explicit/' + (Split-Path -Leaf $secondTarget)))) 'Second explicit target was incorrectly written to the installed-target baseline.'
   } finally {
     $env:SKILL_SENTINEL_RUNTIME = $oldRuntime
     if ($reportDirectory -and (Test-Path -LiteralPath $reportDirectory)) { Remove-Item -LiteralPath $reportDirectory -Recurse -Force }
@@ -133,6 +137,25 @@ function Test-GitHub {
   Assert-True $rejected 'Nested GitHub repository URL was accepted.'
 }
 
+function Test-UI {
+  $script = Join-Path $ProjectRoot 'scripts/Start-SkillSentinelUI.ps1'
+  $result = & $script -SmokeTest
+  Assert-True (($result -join "`n") -match 'UI smoke test passed') 'UI smoke test did not validate the local console.'
+  Assert-True (Test-Path -LiteralPath (Join-Path $ProjectRoot 'Launch-SkillSentinelUI.cmd') -PathType Leaf) 'Double-click UI launcher is missing.'
+}
+
+function Test-DockerPrereq {
+  $script = Join-Path $ProjectRoot 'scripts/Test-DockerPrerequisites.ps1'
+  $result = & $script
+  Assert-True ($null -ne $result.windowsBuild) 'Docker prerequisite check omitted the Windows build.'
+  Assert-True ($null -ne $result.freeGigabytes) 'Docker prerequisite check omitted free disk space.'
+  Assert-True ($null -ne $result.modernWslAvailable) 'Docker prerequisite check omitted modern WSL availability.'
+  Assert-True ($null -ne $result.recommendation) 'Docker prerequisite check omitted a recommendation.'
+  if (@($result.optionalFeatures.PSObject.Properties.Value) -contains 'Unknown') {
+    Assert-True ((@($result.recommendation) -join "`n") -match 'Check feature state') 'Unknown Windows feature state was reported as a definite requirement.'
+  }
+}
+
 function Test-Weekly {
   $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
   Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
@@ -144,5 +167,7 @@ if ($Case -eq 'Promotion' -or $Case -eq 'All') { Test-Promotion }
 if ($Case -eq 'Report' -or $Case -eq 'All') { Test-Report }
 if ($Case -eq 'ExplicitEngine' -or $Case -eq 'All') { Test-ExplicitEngine }
 if ($Case -eq 'GitHub' -or $Case -eq 'All') { Test-GitHub }
+if ($Case -eq 'UI' -or $Case -eq 'All') { Test-UI }
+if ($Case -eq 'DockerPrereq' -or $Case -eq 'All') { Test-DockerPrereq }
 if ($Case -eq 'Weekly' -or $Case -eq 'All') { Test-Weekly }
 Write-Output "PASS: $Case"
