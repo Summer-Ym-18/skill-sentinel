@@ -8,7 +8,7 @@
 
 **Tech Stack:** PowerShell, Git, Docker Desktop, Node.js/npm, Python, upstream GitHub releases, Codex heartbeat.
 
-**Spec:** \`C:\Users\ZHANG\Documents\Codex\2026-08-25\new-chat\outputs\skill-sentinel\docs\2026-08-25-skill-sentinel-design.md\`
+**Spec:** \`docs/2026-08-25-skill-sentinel-design.md\`
 
 ## Global Constraints
 
@@ -300,4 +300,3 @@ git status --short
 - **Security refinement:** unredacted scanner output lives only under \`runtime/\`, is ignored by Git, and user-facing reports have no source contents, credentials, sessions, cookies, or absolute home paths.
 - **No-placeholder scan:** all code steps, test commands, file paths, function names, and expected behavior are specified.
 - **Consistency:** \`New-SkillSentinelInventory\`, \`Invoke-UpstreamScan\`, \`New-SanitizedReport\`, and \`Promote-Candidate\` retain the same spelling and contract throughout.
-
