@@ -15,6 +15,7 @@ $shortcut = Join-Path $desktop 'Skill Sentinel.lnk'
 if ($WhatIfPreference) {
   Write-Output "Would install or validate approved scanner engines: $activeManifest"
   Write-Output "Would enable immediate watcher: $(Join-Path $PSScriptRoot 'Install-SkillSentinelWatcher.ps1')"
+  Write-Output "Would enable weekly update-and-scan task: $(Join-Path $PSScriptRoot 'Install-SkillSentinelWeekly.ps1')"
   Write-Output "Would create desktop shortcut with wscript.exe: $shortcut"
   return
 }
@@ -31,6 +32,8 @@ if ($Update -or -not (Test-Path -LiteralPath $activeManifest -PathType Leaf)) {
 
 $watcherResult = & (Join-Path $PSScriptRoot 'Install-SkillSentinelWatcher.ps1')
 Write-Output "Immediate watcher: $($watcherResult -join '; ')"
+$weeklyResult = & (Join-Path $PSScriptRoot 'Install-SkillSentinelWeekly.ps1')
+Write-Output "Weekly update and scan: $($weeklyResult -join '; ')"
 
 New-Item -ItemType Directory -Path $desktop -Force | Out-Null
 $shell = New-Object -ComObject WScript.Shell

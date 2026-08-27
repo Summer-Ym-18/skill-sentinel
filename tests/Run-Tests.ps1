@@ -89,33 +89,49 @@ function Test-Report {
 function Test-ExplicitEngine {
   $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("skill-sentinel-explicit-engine-" + [guid]::NewGuid().ToString('N'))
   $oldRuntime = $env:SKILL_SENTINEL_RUNTIME
+  $oldPythonUtf8 = $env:PYTHONUTF8
   $reportDirectory = $null
   try {
     $runtime = Join-Path $fixtureRoot 'runtime'
     $target = Join-Path $fixtureRoot ('target-' + [guid]::NewGuid().ToString('N'))
     $secondTarget = Join-Path $fixtureRoot ('target-' + [guid]::NewGuid().ToString('N'))
+    $engine = Join-Path $fixtureRoot 'require-utf8.cmd'
+    $noPackageEngine = Join-Path $fixtureRoot 'no-package-sources.cmd'
+    $noSkillEngine = Join-Path $fixtureRoot 'no-skill-markdown.cmd'
     New-Item -ItemType Directory -Path $runtime,$target,$secondTarget -Force | Out-Null
+    Set-Content -LiteralPath $engine -Value @('@echo off','if "%PYTHONUTF8%"=="1" exit /b 0','exit /b 42') -Encoding ascii
+    Set-Content -LiteralPath $noPackageEngine -Value @('@echo off','echo No package sources found, --help for usage information.','exit /b 128') -Encoding ascii
+    Set-Content -LiteralPath $noSkillEngine -Value @('@echo off','echo Error loading skill: No SKILL.md and no .md files found in target','exit /b 1') -Encoding ascii
     Set-Content -LiteralPath (Join-Path $target 'SKILL.md') -Value '# explicit target'
     Set-Content -LiteralPath (Join-Path $secondTarget 'SKILL.md') -Value '# second explicit target'
     $manifest = [pscustomobject]@{
       sources = @(
-        [pscustomobject]@{ id='cisco-ai-skill-scanner'; command='cmd.exe' },
-        [pscustomobject]@{ id='skill-audit'; command='cmd.exe' },
-        [pscustomobject]@{ id='osv-scanner'; command='cmd.exe' },
+        [pscustomobject]@{ id='cisco-ai-skill-scanner'; command=$noSkillEngine },
+        [pscustomobject]@{ id='skill-audit'; command=$engine },
+        [pscustomobject]@{ id='osv-scanner'; command=$noPackageEngine },
         [pscustomobject]@{ id='clawscan'; command='cmd.exe' }
       )
     }
     $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $runtime 'active.json') -Encoding utf8
     $env:SKILL_SENTINEL_RUNTIME = $runtime
+    $env:PYTHONUTF8 = '0'
     $reportDirectory = & (Join-Path $ProjectRoot 'scripts/Scan-SkillSentinel.ps1') -TargetPath @($target,$secondTarget)
     $summary = Get-Content -LiteralPath (Join-Path $reportDirectory 'summary.json') -Raw | ConvertFrom-Json
     Assert-True (@($summary.engineResults).Count -ge 6) "Explicit targets did not each invoke the local engines (count: $(@($summary.engineResults).Count))."
+    $skillAuditResults = @($summary.engineResults | Where-Object { $_.engine -eq 'skill-audit' })
+    Assert-True (@($skillAuditResults | Where-Object { $_.state -ne 'completed' }).Count -eq 0) 'Explicit scans did not force UTF-8 for scanner subprocesses.'
+    $osvResults = @($summary.engineResults | Where-Object { $_.engine -eq 'osv-scanner' })
+    Assert-True (@($osvResults | Where-Object { $_.state -ne 'not-applicable' }).Count -eq 0) 'OSV no-package result was not marked not applicable.'
+    Assert-True (@($osvResults | Where-Object { $_.note -notmatch 'No package sources found' }).Count -eq 0) 'OSV no-package result was not classified as not applicable.'
+    $ciscoResults = @($summary.engineResults | Where-Object { $_.engine -eq 'cisco-ai-skill-scanner' })
+    Assert-True (@($ciscoResults | Where-Object { $_.state -ne 'not-applicable' }).Count -eq 0) 'Cisco no-skill result was not marked not applicable.'
     $baseline = Get-Content -LiteralPath (Join-Path $ProjectRoot 'baseline/target-fingerprints.json') -Raw | ConvertFrom-Json
     $baselineIds = @($baseline.targets | ForEach-Object { $_.id })
     Assert-True (-not ($baselineIds -contains ('explicit/' + (Split-Path -Leaf $target)))) 'Explicit target was incorrectly written to the installed-target baseline.'
     Assert-True (-not ($baselineIds -contains ('explicit/' + (Split-Path -Leaf $secondTarget)))) 'Second explicit target was incorrectly written to the installed-target baseline.'
   } finally {
     $env:SKILL_SENTINEL_RUNTIME = $oldRuntime
+    $env:PYTHONUTF8 = $oldPythonUtf8
     if ($reportDirectory -and (Test-Path -LiteralPath $reportDirectory)) { Remove-Item -LiteralPath $reportDirectory -Recurse -Force }
     if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
   }
@@ -162,12 +178,22 @@ function Test-Installer {
   $result = & $script -WhatIf
   Assert-True (($result -join "`n") -match 'Skill Sentinel.lnk') 'Installer preview omitted the desktop shortcut.'
   Assert-True (($result -join "`n") -match 'watcher') 'Installer preview omitted the immediate watcher.'
+  Assert-True (($result -join "`n") -match 'weekly') 'Installer preview omitted the weekly update-and-scan task.'
   Assert-True (($result -join "`n") -match 'wscript.exe') 'Installer preview did not use the console-free launcher.'
 }
 
 function Test-Weekly {
   $events = & (Join-Path $ProjectRoot 'scripts/Invoke-WeeklySkillSentinel.ps1') -WhatIf
   Assert-True (($events -join ',') -eq 'update,scan') 'Weekly runner must update before scan.'
+  $installer = Join-Path $ProjectRoot 'scripts/Install-SkillSentinelWeekly.ps1'
+  Assert-True (Test-Path -LiteralPath $installer -PathType Leaf) 'Weekly task installer is missing.'
+  $preview = & $installer -WhatIf
+  Assert-True (($preview -join "`n") -match 'SkillSentinelWeeklyUpdateAndScan') 'Weekly installer preview omitted the scheduled task.'
+  Assert-True (($preview -join "`n") -match 'startup fallback') 'Weekly installer preview omitted the startup fallback.'
+  $startupRunner = Join-Path $ProjectRoot 'scripts/Start-WeeklySkillSentinel.ps1'
+  Assert-True (Test-Path -LiteralPath $startupRunner -PathType Leaf) 'Weekly startup fallback runner is missing.'
+  $decision = & $startupRunner -WhatIf -Force
+  Assert-True (($decision -join "`n") -match 'would-run') 'Weekly startup runner did not describe its guarded execution.'
 }
 
 if ($Case -eq 'Config' -or $Case -eq 'All') { Test-Config }

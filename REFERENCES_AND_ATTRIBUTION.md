@@ -26,6 +26,7 @@ The allow-list is stored in [`config/upstreams.json`](config/upstreams.json). Du
 | Target discovery | Finds Codex Skills, Codex plugins, and DSH profiles; computes directory fingerprints for change detection |
 | Immediate scanning | Uses `FileSystemWatcher`, a 12s debounce period, and a process mutex to scan changed top-level components |
 | Scheduled fallback | Attempts a logon task first, then uses a current-user startup entry when task registration fails |
+| Weekly update and scan | Registers a Sunday 03:00 task that updates approved engines before scanning; when task registration fails, a login-time runner waits until seven days have elapsed |
 | GitHub repository scanning | Validates public HTTPS GitHub URLs, performs a shallow clone with Hooks disabled and `file` protocol denied, scans the staging directory, then deletes only the verified temporary checkout |
 | Report handling | Stores raw engine output under a private runtime directory and writes sanitized JSON, SARIF, Markdown, and HTML summaries |
 | User interface | Provides Chinese and English controls for local targets, drives, multiple folders, and GitHub repository URLs |

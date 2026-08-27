@@ -23,11 +23,16 @@ function Invoke-UpstreamScan {
   $safeName = (($Engine + '-' + $TargetId) -replace '[^a-zA-Z0-9_.-]','_')
   $rawPath = Join-Path $RawDirectory ($safeName + '.txt')
   $previousErrorAction = $ErrorActionPreference
+  $previousPythonUtf8 = $env:PYTHONUTF8
   try {
     $ErrorActionPreference = 'Continue'
+    $env:PYTHONUTF8 = '1'
     $output = & $Command @Arguments 2>&1 | Out-String
     $exitCode = $LASTEXITCODE
     $output | Set-Content -LiteralPath $rawPath -Encoding utf8
+    $noPackageSources = $Engine -eq 'osv-scanner' -and $output -match 'No package sources found'
+    $noSkillContent = $Engine -eq 'cisco-ai-skill-scanner' -and $output -match 'No SKILL\.md and no \.md files found'
+    $notApplicable = $noPackageSources -or $noSkillContent
     $maxSeverity = $null
     $findingCount = $null
     if ($StructuredArtifact -and (Test-Path -LiteralPath $StructuredArtifact)) {
@@ -40,13 +45,13 @@ function Invoke-UpstreamScan {
     [pscustomobject]@{
       engine = $Engine
       targetId = $TargetId
-      state = if ($exitCode -eq 0) { 'completed' } else { 'needs-review' }
+      state = if ($notApplicable) { 'not-applicable' } elseif ($exitCode -eq 0) { 'completed' } else { 'needs-review' }
       exitCode = $exitCode
       artifact = ConvertTo-SafePath -Text $rawPath
       structuredArtifact = ConvertTo-SafePath -Text $StructuredArtifact
       maxSeverity = $maxSeverity
       findingsCount = $findingCount
-      note = if ($exitCode -eq 0) { 'Engine completed.' } else { 'Engine returned a nonzero result; inspect private raw evidence.' }
+      note = if ($noPackageSources) { 'No package sources found; dependency scan was not applicable.' } elseif ($noSkillContent) { 'No Skill or Markdown instructions found; AI-skill scan was not applicable.' } elseif ($exitCode -eq 0) { 'Engine completed.' } else { 'Engine returned a nonzero result; inspect private raw evidence.' }
     }
   } catch {
     $_.Exception.ToString() | Set-Content -LiteralPath $rawPath -Encoding utf8
@@ -63,6 +68,7 @@ function Invoke-UpstreamScan {
     }
   } finally {
     $ErrorActionPreference = $previousErrorAction
+    $env:PYTHONUTF8 = $previousPythonUtf8
   }
 }
 
